@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gazebo IoT Monitor Dashboard</title>
+  <!-- CDN & Vendor Scripts -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="exceljs.min.js"></script>
+  <script src="docx.umd.js"></script>
+  <script>
+    if (typeof ExcelJS === 'undefined') {
+      document.write('<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"><\/script>');
+    }
+    if (typeof docx === 'undefined') {
+      document.write('<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"><\/script>');
+    }
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <!-- Local CSS -->
+  <link rel="stylesheet" href="gazebo_monitor.css">
+</head>
+<body>
+  <!-- HEADER -->
+  <header id="main-header">
+    <div class="header-left">
+      <div class="header-icon"><i class="fa-solid fa-house-chimney"></i></div>
+      <div class="header-title-group">
+        <h1>Gazebo IoT Monitor Dashboard</h1>
+        <p>Sistem Monitoring Sensor Gazebo Kayu Tradisional</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <div id="conn-status" class="conn-badge demo">
+        <span class="dot"></span>
+        <span id="conn-label">DEMO MODE</span>
+      </div>
+      <!-- Tombol Audio Alarm Toggle -->
+      <button id="btn-toggle-sound" class="btn-header-action" title="Aktifkan atau Nonaktifkan Suara Alarm">
+        <i class="fa-solid fa-volume-high" id="icon-sound"></i>
+        <span id="label-sound">Alarm ON</span>
+      </button>
+      <!-- Tombol Buka Pengaturan Batas Sensor -->
+      <button id="btn-open-settings" class="btn-header-action btn-settings-trigger" title="Pengaturan Batas Sensor & Alarm">
+        <i class="fa-solid fa-sliders"></i>
+        <span>Batas Sensor</span>
+      </button>
+      <!-- Tombol Unduh Laporan Excel / Word -->
+      <button id="btn-open-report" class="btn-header-action btn-report-trigger" title="Ekspor & Unduh Laporan Sensor (Excel / Word)">
+        <i class="fa-solid fa-file-export"></i>
+        <span>Unduh Laporan</span>
+      </button>
+      <button id="btn-open-sim" onclick="window.open('../../Downloads/gazebo_pintar_3d_simulasi.html','_blank')">
+        <i class="fa-solid fa-cube"></i> Buka Simulasi 3D
+      </button>
+    </div>
+  </header>
+
+  <!-- DEMO BANNER -->
+  <div id="demo-banner" class="demo-banner">
+    <i class="fa-solid fa-triangle-exclamation"></i>
+    <span>DEMO MODE — Buka <strong>Simulasi 3D Gazebo</strong> di tab lain untuk melihat data sensor real-time</span>
+    <button onclick="document.getElementById('demo-banner').style.display='none'">✕</button>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <main id="main-content">
+
+    <!-- SENSOR CARDS GRID -->
+    <section class="section-title">
+      <i class="fa-solid fa-microchip"></i> Status Sensor Real-Time
+      <span id="last-update" class="last-update">Memuat...</span>
+    </section>
+
+    <div class="sensor-grid">
+      <!-- pH Card -->
+      <div class="sensor-card" id="card-ph">
+        <div class="card-header">
+          <div class="card-icon ph-icon"><i class="fa-solid fa-flask"></i></div>
+          <div class="card-info">
+            <div class="card-name">pH Air</div>
+            <div class="card-sub">pH Probe Sensor</div>
+          </div>
+          <div id="badge-ph" class="status-badge normal">NORMAL</div>
+        </div>
+        <div class="card-value-row">
+          <span id="val-ph" class="card-value">7.20</span>
+          <span class="card-unit">pH</span>
+        </div>
+        <canvas id="spark-ph" class="sparkline" width="200" height="50"></canvas>
+        <div class="card-range" id="card-range-ph">Range: 0–14 | Normal: 6.5–8.5</div>
+      </div>
+
+      <!-- TDS Card -->
+      <div class="sensor-card" id="card-tds">
+        <div class="card-header">
+          <div class="card-icon tds-icon"><i class="fa-solid fa-droplet"></i></div>
+          <div class="card-info">
+            <div class="card-name">TDS Air</div>
+            <div class="card-sub">Total Dissolved Solids</div>
+          </div>
+          <div id="badge-tds" class="status-badge normal">NORMAL</div>
+        </div>
+        <div class="card-value-row">
+          <span id="val-tds" class="card-value">340</span>
+          <span class="card-unit">ppm</span>
+        </div>
+        <canvas id="spark-tds" class="sparkline" width="200" height="50"></canvas>
+        <div class="card-range" id="card-range-tds">Range: 0–1000 | Normal: &lt;500</div>
+      </div>
+
+      <!-- Jarak Card -->
+      <div class="sensor-card" id="card-dist">
+        <div class="card-header">
+          <div class="card-icon dist-icon"><i class="fa-solid fa-ruler-vertical"></i></div>
+          <div class="card-info">
+            <div class="card-name">Jarak Air</div>
+            <div class="card-sub">HC-SR04 Ultrasonic</div>
+          </div>
+          <div id="badge-dist" class="status-badge normal">NORMAL</div>
+        </div>
+        <div class="card-value-row">
+          <span id="val-dist" class="card-value">45</span>
+          <span class="card-unit">cm</span>
+        </div>
+        <canvas id="spark-dist" class="sparkline" width="200" height="50"></canvas>
+        <div class="card-range" id="card-range-dist">Range: 5–200 | Normal: &gt;10cm</div>
+      </div>
+
+      <!-- Solar Card -->
+      <div class="sensor-card" id="card-solar">
+        <div class="card-header">
+          <div class="card-icon solar-icon"><i class="fa-solid fa-solar-panel"></i></div>
+          <div class="card-info">
+            <div class="card-name">Panel Surya</div>
+            <div class="card-sub">Solar Power Output</div>
+          </div>
+          <div id="badge-solar" class="status-badge normal">NORMAL</div>
+        </div>
+        <div class="card-value-row">
+          <span id="val-solar" class="card-value">75</span>
+          <span class="card-unit">W</span>
+        </div>
+        <canvas id="spark-solar" class="sparkline" width="200" height="50"></canvas>
+        <div class="card-range" id="card-range-solar">Range: 0–100 | Normal: &gt;50W</div>
+      </div>
+    </div>
+
+    <!-- MAIN CHART -->
+    <section class="chart-section glass-card">
+      <div class="chart-header">
+        <span><i class="fa-solid fa-chart-line"></i> Grafik Real-Time Sensor</span>
+        <span class="chart-sub">Update setiap 2 detik | Max 30 titik data</span>
+      </div>
+      <div class="chart-wrapper">
+        <canvas id="main-chart"></canvas>
+      </div>
+    </section>
+
+    <!-- LCD + LOG PANEL -->
+    <div class="bottom-grid">
+
+      <!-- Virtual LCD -->
+      <div class="glass-card lcd-panel">
+        <div class="panel-header">
+          <i class="fa-solid fa-display"></i> Virtual LCD I2C 16×2
+          <span class="lcd-addr">0x27 ADDR</span>
+        </div>
+        <div class="lcd-screen">
+          <div id="lcd-line1" class="lcd-text">pH: 7.20 | TDS: 340</div>
+          <div id="lcd-line2" class="lcd-text">Jrk: 45cm | 75W<span class="lcd-cursor">_</span></div>
+        </div>
+        <div class="lcd-info">Mikrokontroler: ESP32 / Arduino Uno</div>
+      </div>
+
+      <!-- Event Log -->
+      <div class="glass-card log-panel">
+        <div class="panel-header">
+          <i class="fa-solid fa-scroll"></i> Event Log
+          <button id="btn-clear-log" class="btn-clear">Bersihkan</button>
+        </div>
+        <div id="event-log" class="event-log">
+          <div class="log-entry normal">[--:--:--] ⏳ Menginisialisasi sistem monitor...</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- INFO PANEL -->
+    <section class="glass-card info-panel">
+      <div class="panel-header"><i class="fa-solid fa-info-circle"></i> Spesifikasi Sensor &amp; Komponen</div>
+      <div class="table-wrapper">
+        <table class="spec-table">
+          <thead>
+            <tr><th>Sensor</th><th>Model</th><th>Range</th><th>Normal</th><th>Warning</th><th>Danger</th><th>Satuan</th></tr>
+          </thead>
+          <tbody>
+            <tr id="spec-row-ph"><td><i class="fa-solid fa-flask text-emerald-400"></i> pH Air</td><td>Analog pH Probe</td><td>0 – 14</td><td id="spec-ph-normal">6.5 – 8.5</td><td id="spec-ph-warn">5.5 – 6.5 / 8.5–9.5</td><td id="spec-ph-danger">&lt;5.5 / &gt;9.5</td><td>pH</td></tr>
+            <tr id="spec-row-tds"><td><i class="fa-solid fa-droplet text-blue-400"></i> TDS Air</td><td>TDS-3 Sensor</td><td>0 – 1000</td><td id="spec-tds-normal">&lt; 500</td><td id="spec-tds-warn">500 – 700</td><td id="spec-tds-danger">&gt; 700</td><td>ppm</td></tr>
+            <tr id="spec-row-dist"><td><i class="fa-solid fa-ruler-vertical text-cyan-400"></i> Jarak</td><td>HC-SR04 Ultrasonic</td><td>5 – 200</td><td id="spec-dist-normal">&gt; 10</td><td id="spec-dist-warn">5 – 10</td><td id="spec-dist-danger">&lt; 5</td><td>cm</td></tr>
+            <tr id="spec-row-solar"><td><i class="fa-solid fa-solar-panel text-amber-400"></i> Solar</td><td>Monocrystalline 100W</td><td>0 – 100</td><td id="spec-solar-normal">&gt; 50</td><td id="spec-solar-warn">20 – 50</td><td id="spec-solar-danger">&lt; 20</td><td>Watt</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="info-footer">
+        Mikrokontroler: <strong>ESP32 / Arduino Uno</strong> &nbsp;|&nbsp;
+        Protokol LCD: <strong>I2C (0x27)</strong> &nbsp;|&nbsp;
+        <a href="../../Downloads/gazebo_pintar_3d_simulasi.html" target="_blank">🖥 Buka Simulasi 3D Gazebo →</a>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FLOATING AUDIO UNLOCK BANNER (Jika browser membatasi autoplay) -->
+  <div id="audio-unlock-banner" class="audio-unlock-banner" style="display: none;">
+    <div class="audio-banner-content">
+      <i class="fa-solid fa-bell"></i>
+      <span>Izin audio diperlukan agar alarm suara dapat berbunyi saat sensor bahaya.</span>
+    </div>
+    <button id="btn-unlock-audio" class="btn-unlock-audio">
+      <i class="fa-solid fa-volume-high"></i> Aktifkan Suara Alarm
+    </button>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- MODAL PENGATURAN BATAS SENSOR & ALARM -->
+  <div id="settings-modal-overlay" class="modal-overlay" style="display: none;">
+    <div class="modal-dialog glass-card">
+      
+      <!-- Modal Header -->
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div class="modal-icon"><i class="fa-solid fa-sliders"></i></div>
+          <div>
+            <h2>Pengaturan Batas Sensor &amp; Alarm</h2>
+            <p>Atur rentang status NORMAL, WARNING, DANGER, dan alarm suara secara independen</p>
+          </div>
+        </div>
+        <button id="btn-close-modal" class="modal-close" title="Tutup">✕</button>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="modal-tabs">
+        <button class="modal-tab-btn active" data-tab="ph">
+          <i class="fa-solid fa-flask text-emerald-400"></i> pH Air
+        </button>
+        <button class="modal-tab-btn" data-tab="tds">
+          <i class="fa-solid fa-droplet text-blue-400"></i> TDS Air
+        </button>
+        <button class="modal-tab-btn" data-tab="dist">
+          <i class="fa-solid fa-ruler-vertical text-cyan-400"></i> Jarak Air
+        </button>
+        <button class="modal-tab-btn" data-tab="solar">
+          <i class="fa-solid fa-solar-panel text-amber-400"></i> Panel Surya
+        </button>
+        <button class="modal-tab-btn" data-tab="alarm">
+          <i class="fa-solid fa-bell text-rose-400"></i> Alarm Suara
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="modal-body">
+
+        <!-- TAB: pH AIR -->
+        <div class="tab-pane active" id="pane-ph">
+          <div class="sensor-live-preview">
+            <span class="preview-label">Nilai Real-Time Sensor:</span>
+            <span class="preview-value" id="modal-ph-live">7.20 pH</span>
+            <span class="preview-status status-badge normal" id="modal-ph-sim-badge">NORMAL</span>
+            <span class="preview-hint">Status dihitung langsung berdasarkan input batas di bawah</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="input-ph-warn-min">Batas Bawah WARNING <span class="badge-hint warn">WARNING</span></label>
+              <div class="input-unit-wrapper">
+                <input type="number" id="input-ph-warn-min" step="0.1" min="0" max="14" placeholder="5.5">
+                <span class="input-unit">pH</span>
+              </div>
+              <small class="field-desc">Nilai &lt; batas ini akan masuk status <strong>DANGER</strong>.</small>
+            </div>
+
+            <div class="form-group">
+              <label for="input-ph-normal-min">Batas Bawah NORMAL <span class="badge-hint norm">NORMAL</span></label>
+              <div class="input-unit-wrapper">
+                <input type="number" id="input-ph-normal-min" step="0.1" min="0" max="14" placeholder="6.5">
+                <span class="input-unit">pH</span>
+              </div>
+              <small class="field-desc">Rentang antara Batas Bawah Warning s/d Normal adalah <strong>WARNING</strong>.</small>
+            </div>
+
+            <div class="form-group">
+              <label for="input-ph-normal-max">Batas Atas NORMAL <span class="badge-hint norm">NORMAL</span></label>
+              <div class="input-unit-wrapper">
+                <input type="number" id="input-ph-normal-max" step="0.1" min="0" max="14" placeholder="8.5">
+                <span class="input-unit">pH</span>
+              </div>
+              <small class="field-desc">Rentang Normal: Batas Bawah Normal s/d Batas Atas Normal.</small>
+            </div>
+
+            <div class="form-group">
+              <label for="input-ph-warn-max">Batas Atas WARNING <span class="badge-hint warn">WARNING</span></label>
+              <div class="input-unit-wrapper">
+                <input type="number" id="input-ph-warn-max" step="0.1" min="0" max="14" placeholder="9.5">
+                <span class="input-unit">pH</span>
+              </div>
+              <small class="field-desc">Nilai &gt; batas ini akan masuk status <strong>DANGER</strong>.</small>
+            </div>
+          </div>
+
+          <!-- Visual Range Preview Strip -->
+          <div class="range-preview-container">
+            <div class="range-preview-title">Visualisasi Pemetaan Status Sensor pH (0 – 14):</div>
+            <div class="range-strip" id="strip-ph">
+              <div class="range-seg danger" style="flex: 1.5;">DANGER (&lt; <span id="strip-ph-wmin">5.5</span>)</div>
+              <div class="range-seg warning" style="flex: 1;">WARN (<span id="strip-ph-wmin2">5.5</span>–<span id="strip-ph-nmin">6.5</span>)</div>
+              <div class="range-seg normal" style="flex: 2;">NORMAL (<span id="strip-ph-nmin2">6.5</span>–<span id="strip-ph-nmax">8.5</span>)</div>
+              <div class="range-seg warning" style="flex: 1;">WARN (<span id="strip-ph-nmax2">8.5</span>–<span id="strip-ph-wmax">9.5</span>)</div>
+              <div class="range-seg danger" style="flex: 1.5;">DANGER (&gt; <span id="strip-ph-wmax2">9.5</span>)</div>
+            </div>
+          </div>
+
+          <!-- Validation Error Box -->
+          <div class="validation-box" id="val-box-ph" style="display: none;">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span id="val-msg-ph">Pesan kesalahan validasi</span>
+          </div>
+
+          <!-- Tab Action Buttons -->
+          <div class="modal-actions">
+            <button class="btn-modal-action btn-save" id="btn-save-ph">
+              <i class="fa-solid fa-floppy-disk"></i> Simpan Batas pH
+            </button>
+            <button class="btn-modal-action btn-reset" id="btn-reset-ph">
+              <i class="fa-solid fa-rotate-left"></i> Reset Default
+            </button>
+            <button class="btn-modal-action btn-cancel" onclick="closeSettingsModal()">
+              Batal
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB: TDS AIR -->
+        <div class="tab-pane" id="pane-tds">
+          <div class="sensor-live-preview">
+            <span class="preview-label">Nilai Real-Time Sensor:</span>
+            <span class="preview-value" id="modal-tds-live">340 ppm</span>
+            <span class="preview-status status-badge normal" id="modal-tds-sim-badge">NORMAL</span>
+            <span class="preview-hint">Status dihitung langsung berdasarkan input batas di bawah</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="input-tds-normal-max">Batas Maksimum NORMAL <span class="badge-hint norm">NORMAL</span></label>
+              <div class="input-unit-wrapper">
+                <input type="number" id="input-tds-normal-max" step="1" min="0" max="2000" placeholder="500">
+                <span class="input-unit">ppm</span>
+              </div>
+              <small class="field-desc">Air jernih/layak: nilai ≤ batas ini masuk <strong>NORMAL</strong>.</small>
+            </div>
+
+            <div class="form-group">
+              <label for="input-tds-warn-max">Batas Maksimum WARNING <span class="badge-hint warn">WARNING</span></label>
+              <div class="input-unit-wrapper">
+                <input type="number" id="input-tds-warn-max" step="1" min="0" max="2000" placeholder="700">
+                <span class="input-unit">ppm</span>
+              </div>
+              <small class="field-desc">Rentang (Normal Max s/d Warning Max) adalah <strong>WARNING</strong>. Nilai &gt; Warning Max adalah <strong>DANGER</strong>.</small>
+            </div>
+          </div>
+
+          <!-- Visual Range Preview Strip -->
+          <div class="range-preview-container">
+            <div class="range-preview-title">Visualisasi Pemetaan Status TDS Air:</div>
+            <div class="range-strip" id="strip-tds">
+              <div class="range-seg normal" style="flex: 2;">NORMAL (≤ <span id="strip-tds-nmax">500</span> ppm)</div>
+              <div class="range-seg warning" style="flex: 1.5;">WARNING (<span id="strip-tds-nmax2">500</span> – <span id="strip-tds-wmax">700</span> ppm)</div>
+              <div class="range-seg danger" style="flex: 1.5;">DANGER (&gt; <span id="strip-tds-wmax2">700</span> ppm)</div>
+            </div>
+          </div>
+
+          <!-- Validation Error Box -->
+          <div class="validation-box" id="val-box-tds" style="display: none;">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span id="val-msg-tds">Pesan kesalahan validasi</span>
+          </div>
+
+          <!-- Tab Action Buttons -->
+          <div class="modal-actions">
+            <button class="btn-modal-action btn-save" id="btn-save-tds">
+              <i class="fa-solid fa-floppy-disk"></i> Simpan Batas TDS
+            </button>
+            <button class="btn-modal-action btn-reset" id="btn-reset-tds">
+              <i class="fa-solid fa-rotate-left"></i> Reset Default
+            </button>
+            <button class="btn-modal-action btn-cancel" onclick="closeSettingsModal()">
+              Batal
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB: JARAK AIR -->
+        <div class="tab-pane" id="pane-dist">
+          <div class="sensor-live-preview">
+            <span class="preview-label">Nilai Real-Time Sensor:</span>
+            <span class="preview-value" id="modal-dist-live">45 cm</span>
+            <span class="preview-status status-badge normal" id="modal-dist-sim-badge">NORMAL</span>
+            <span class="preview-hint">Sensor ultrasonic di atas wadah (jarak kecil = air mendekati penuh)</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="input-dist-warn-min">Batas Bahaya Meluap <span class="badge-hint dang">DANGER</span></label>
+              <div class="input-unit-wrapper">
+                <input type="number" id="input-dist-warn-min" step="0.5" min="0" max="400" placeholder="5">
+                <span class="input-unit">cm</span>
+              </div>
+              <small class="field-desc">Jarak &lt; batas ini berarti air hampir meluap: <strong>DANGER</strong>.</small>
+            </div>
+
+            <div class="form-group">
+              <label for="input-dist-normal-min">Batas Siaga Tinggi Air <span class="badge-hint warn">WARNING</span></label>
+              <div class="input-unit-wrapper">
+                <input type="number" id="input-dist-normal-min" step="0.5" min="0" max="400" placeholder="10">
+                <span class="input-unit">cm</span>
+              </div>
+              <small class="field-desc">Rentang (Batas Bahaya s/d Batas Siaga) adalah <strong>WARNING</strong>.</small>
+            </div>
+
+            <div class="form-group">
+              <label for="input-dist-normal-max">Batas Maksimal Wadah <span class="badge-hint norm">NORMAL MAX</span></label>
+              <div class="input-unit-wrapper">
+                <input type="number" id="input-dist-normal-max" step="1" min="0" max="400" placeholder="200">
+                <span class="input-unit">cm</span>
+              </div>
+              <small class="field-desc">Rentang Normal: (Siaga Min s/d Maksimal). Nilai &gt; batas ini: WARNING (wadah kosong / out-of-range).</small>
+            </div>
+          </div>
+
+          <!-- Visual Range Preview Strip -->
+          <div class="range-preview-container">
+            <div class="range-preview-title">Visualisasi Pemetaan Status Jarak Air:</div>
+            <div class="range-strip" id="strip-dist">
+              <div class="range-seg danger" style="flex: 1;">DANGER (&lt; <span id="strip-dist-wmin">5</span> cm)</div>
+              <div class="range-seg warning" style="flex: 1.2;">WARN (<span id="strip-dist-wmin2">5</span>–<span id="strip-dist-nmin">10</span> cm)</div>
+              <div class="range-seg normal" style="flex: 3;">NORMAL (<span id="strip-dist-nmin2">10</span>–<span id="strip-dist-nmax">200</span> cm)</div>
+              <div class="range-seg warning" style="flex: 1.2;">WARN (&gt; <span id="strip-dist-nmax2">200</span> cm)</div>
+            </div>
+          </div>
+
+          <!-- Validation Error Box -->
+          <div class="validation-box" id="val-box-dist" style="display: none;">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span id="val-msg-dist">Pesan kesalahan validasi</span>
+          </div>
+
+          <!-- Tab Action Buttons -->
+          <div class="modal-actions">
+            <button class="btn-modal-action btn-save" id="btn-save-dist">
+              <i class="fa-solid fa-floppy-disk"></i> Simpan Batas Jarak
+            </button>
+            <button class="btn-modal-action btn-reset" id="btn-reset-dist">
+              <i class="fa-solid fa-rotate-left"></i> Reset Default
+            </button>
+            <button class="btn-modal-action btn-cancel" onclick="closeSettingsModal()">
+              Batal
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB: PANEL SURYA -->
+        <div class="tab-pane" id="pane-solar">
+          <div class="sensor-live-preview">
+            <span class="preview-label">Nilai Real-Time Sensor:</span>
+            <span class="preview-value" id="modal-solar-live">75 W</span>
+            <span class="preview-status status-badge normal" id="modal-solar-sim-badge">NORMAL</span>
+            <span class="preview-hint">Daya tinggi = normal; daya drop rendah = peringatan/bahaya</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="input-solar-warn-min">Batas Drop Daya <span class="badge-hint dang">DANGER</span></label>
+              <div class="input-unit-wrapper">
+                <input type="number" id="input-solar-warn-min" step="1" min="0" max="500" placeholder="20">
+                <span class="input-unit">W</span>
+              </div>
+              <small class="field-desc">Daya &lt; batas ini menandakan panel padam/terputus: <strong>DANGER</strong>.</small>
+            </div>
+
+            <div class="form-group">
+              <label for="input-solar-normal-min">Batas Minimum Normal <span class="badge-hint norm">NORMAL</span></label>
+              <div class="input-unit-wrapper">
+                <input type="number" id="input-solar-normal-min" step="1" min="0" max="500" placeholder="50">
+                <span class="input-unit">W</span>
+              </div>
+              <small class="field-desc">Daya ≥ batas ini adalah <strong>NORMAL</strong>. Di antara Drop &amp; Normal adalah <strong>WARNING</strong>.</small>
+            </div>
+
+            <div class="form-group">
+              <label for="input-solar-normal-max">Kapasitas Maksimal Panel <span class="badge-hint norm">MAX W</span></label>
+              <div class="input-unit-wrapper">
+                <input type="number" id="input-solar-normal-max" step="1" min="0" max="500" placeholder="100">
+                <span class="input-unit">W</span>
+              </div>
+              <small class="field-desc">Kapasitas daya puncak panel surya (standar 100W).</small>
+            </div>
+          </div>
+
+          <!-- Visual Range Preview Strip -->
+          <div class="range-preview-container">
+            <div class="range-preview-title">Visualisasi Pemetaan Status Panel Surya:</div>
+            <div class="range-strip" id="strip-solar">
+              <div class="range-seg danger" style="flex: 1.2;">DANGER (&lt; <span id="strip-solar-wmin">20</span> W)</div>
+              <div class="range-seg warning" style="flex: 1.5;">WARNING (<span id="strip-solar-wmin2">20</span>–<span id="strip-solar-nmin">50</span> W)</div>
+              <div class="range-seg normal" style="flex: 2.5;">NORMAL (≥ <span id="strip-solar-nmin2">50</span> W)</div>
+            </div>
+          </div>
+
+          <!-- Validation Error Box -->
+          <div class="validation-box" id="val-box-solar" style="display: none;">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span id="val-msg-solar">Pesan kesalahan validasi</span>
+          </div>
+
+          <!-- Tab Action Buttons -->
+          <div class="modal-actions">
+            <button class="btn-modal-action btn-save" id="btn-save-solar">
+              <i class="fa-solid fa-floppy-disk"></i> Simpan Batas Solar
+            </button>
+            <button class="btn-modal-action btn-reset" id="btn-reset-solar">
+              <i class="fa-solid fa-rotate-left"></i> Reset Default
+            </button>
+            <button class="btn-modal-action btn-cancel" onclick="closeSettingsModal()">
+              Batal
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB: ALARM SUARA -->
+        <div class="tab-pane" id="pane-alarm">
+          <div class="alarm-settings-grid">
+            
+            <!-- Master Toggle -->
+            <div class="alarm-setting-card">
+              <div class="alarm-setting-header">
+                <div>
+                  <h4>Status Master Alarm Suara</h4>
+                  <p>Mengaktifkan atau membisukan seluruh suara buzzer peringatan.</p>
+                </div>
+                <label class="switch-toggle">
+                  <input type="checkbox" id="toggle-sound-master" checked>
+                  <span class="slider round"></span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Trigger Mode -->
+            <div class="alarm-setting-card">
+              <h4>Mode Bunyi Alarm</h4>
+              <p>Pilih bagaimana sistem membunyikan alarm saat terjadi kondisi tidak normal:</p>
+              
+              <div class="alarm-radio-group">
+                <label class="alarm-radio-option">
+                  <input type="radio" name="alarm-mode" value="change" checked id="radio-mode-change">
+                  <div class="radio-card-content">
+                    <div class="radio-title"><i class="fa-solid fa-bolt text-blue-400"></i> Hanya saat status berubah (Rekomendasi)</div>
+                    <div class="radio-desc">Alarm berbunyi 1 kali ketika sensor baru memasuki status WARNING atau DANGER. Tidak berulang setiap 500ms data update.</div>
+                  </div>
+                </label>
+
+                <label class="alarm-radio-option">
+                  <input type="radio" name="alarm-mode" value="repeat" id="radio-mode-repeat">
+                  <div class="radio-card-content">
+                    <div class="radio-title"><i class="fa-solid fa-repeat text-amber-400"></i> Ulangi berkala selama WARNING / DANGER aktif</div>
+                    <div class="radio-desc">Alarm terus berbunyi setiap interval detik tertentu hingga nilai sensor kembali NORMAL.</div>
+                  </div>
+                </label>
+              </div>
+
+              <!-- Repeat Interval Select (Conditional) -->
+              <div class="alarm-sub-option" id="repeat-interval-wrapper" style="margin-top: 14px;">
+                <label for="select-alarm-interval">Interval Pengulangan Alarm:</label>
+                <select id="select-alarm-interval" class="select-styled">
+                  <option value="4">Setiap 4 Detik</option>
+                  <option value="6" selected>Setiap 6 Detik (Standar)</option>
+                  <option value="10">Setiap 10 Detik</option>
+                  <option value="15">Setiap 15 Detik</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Volume Slider -->
+            <div class="alarm-setting-card">
+              <div class="volume-header">
+                <h4>Volume Suara Alarm</h4>
+                <span id="volume-val-display" class="volume-badge">70%</span>
+              </div>
+              <input type="range" id="input-alarm-volume" min="10" max="100" value="70" class="styled-slider">
+            </div>
+
+            <!-- Sound Tester -->
+            <div class="alarm-setting-card">
+              <h4>Uji Coba Suara (Audio Synthesizer)</h4>
+              <p>Dengarkan perbedaan nada audio peringatan dan bahaya secara langsung:</p>
+              <div class="test-sound-buttons">
+                <button type="button" class="btn-test-sound warn" id="btn-test-warn">
+                  <i class="fa-solid fa-volume-high"></i> Test Bunyi WARNING (2 Nada Lembut)
+                </button>
+                <button type="button" class="btn-test-sound danger" id="btn-test-danger">
+                  <i class="fa-solid fa-triangle-exclamation"></i> Test Alarm DANGER (3 Nada Sirine)
+                </button>
+              </div>
+              <div class="audio-tech-note">
+                <i class="fa-solid fa-circle-info text-blue-400"></i>
+                <span>Menggunakan Web Audio API terintegrasi browser (tanpa file eksternal yang rentan gagal atau error koneksi). Memencet tombol test juga langsung membuka izin audio browser.</span>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Tab Action Buttons -->
+          <div class="modal-actions">
+            <button class="btn-modal-action btn-save" id="btn-save-alarm">
+              <i class="fa-solid fa-floppy-disk"></i> Simpan Pengaturan Alarm
+            </button>
+            <button class="btn-modal-action btn-reset" id="btn-reset-alarm">
+              <i class="fa-solid fa-rotate-left"></i> Reset Default
+            </button>
+            <button class="btn-modal-action btn-cancel" onclick="closeSettingsModal()">
+              Batal
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Modal Footer Info -->
+      <div class="modal-footer-info">
+        <i class="fa-solid fa-shield-halved text-emerald-400"></i>
+        <span>Pengaturan disimpan di <strong>localStorage</strong> browser ini dan otomatis berlaku saat halaman dimuat ulang.</span>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MODAL EKSPOR & UNDUH LAPORAN SENSOR (EXCEL & WORD) -->
+  <div id="report-modal-overlay" class="modal-overlay" style="display: none;">
+    <div class="modal-dialog glass-card report-dialog">
+      
+      <!-- Modal Header -->
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div class="modal-icon report-modal-icon"><i class="fa-solid fa-file-invoice"></i></div>
+          <div>
+            <h2>Ekspor &amp; Unduh Laporan Sensor</h2>
+            <p>Hasilkan laporan rapi dan terstruktur dalam format Excel (.xlsx) dan Word (.doc) untuk kebutuhan dokumentasi</p>
+          </div>
+        </div>
+        <button id="btn-close-report-modal" class="modal-close" title="Tutup">✕</button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="modal-body">
+
+        <!-- 1. PILIHAN PERIODE WAKTU -->
+        <div class="report-section-box">
+          <div class="report-section-title">
+            <i class="fa-solid fa-calendar-days text-blue-400"></i> 1. Pilih Rentang Waktu Laporan
+          </div>
+
+          <!-- Periode Type Selector Pills -->
+          <div class="report-period-selector">
+            <button type="button" class="period-btn active" data-period="daily">
+              <i class="fa-solid fa-calendar-day"></i> Laporan Harian
+            </button>
+            <button type="button" class="period-btn" data-period="weekly">
+              <i class="fa-solid fa-calendar-week"></i> Laporan Mingguan
+            </button>
+            <button type="button" class="period-btn" data-period="monthly">
+              <i class="fa-solid fa-calendar"></i> Laporan Bulanan
+            </button>
+          </div>
+
+          <!-- Dynamic Input Controls based on period -->
+          <div class="period-input-container">
+            
+            <!-- Controls Harian -->
+            <div id="period-ctrl-daily" class="period-ctrl-group">
+              <label for="rep-input-daily">Pilih Tanggal Laporan Harian:</label>
+              <div class="period-input-row">
+                <input type="date" id="rep-input-daily" class="styled-date-input">
+                <button type="button" class="btn-quick-date" id="btn-quick-today">Hari Ini</button>
+                <button type="button" class="btn-quick-date" id="btn-quick-yesterday">Kemarin</button>
+              </div>
+              <small class="field-desc">Menampilkan rincian data pemantauan per jam (00:00 – 23:00) pada tanggal tersebut.</small>
+            </div>
+
+            <!-- Controls Mingguan -->
+            <div id="period-ctrl-weekly" class="period-ctrl-group" style="display: none;">
+              <label for="rep-input-weekly">Pilih Rentang Mingguan (Sampai Tanggal):</label>
+              <div class="period-input-row">
+                <input type="date" id="rep-input-weekly" class="styled-date-input">
+                <button type="button" class="btn-quick-date" id="btn-quick-thisweek">Minggu Ini (7 Hari)</button>
+                <button type="button" class="btn-quick-date" id="btn-quick-lastweek">Minggu Lalu</button>
+              </div>
+              <small class="field-desc">Menampilkan agregasi data harian selama 7 hari berturut-turut hingga tanggal yang dipilih.</small>
+            </div>
+
+            <!-- Controls Bulanan -->
+            <div id="period-ctrl-monthly" class="period-ctrl-group" style="display: none;">
+              <label for="rep-input-monthly">Pilih Bulan &amp; Tahun Laporan:</label>
+              <div class="period-input-row">
+                <input type="month" id="rep-input-monthly" class="styled-date-input">
+                <button type="button" class="btn-quick-date" id="btn-quick-thismonth">Bulan Ini</button>
+                <button type="button" class="btn-quick-date" id="btn-quick-lastmonth">Bulan Lalu</button>
+              </div>
+              <small class="field-desc">Menampilkan seluruh data rekaman per hari sepanjang bulan yang dipilih.</small>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- 2. PRATINJAU RINGKASAN DATA (DATA PREVIEW) -->
+        <div class="report-section-box">
+          <div class="report-section-title">
+            <i class="fa-solid fa-chart-pie text-emerald-400"></i> 2. Ringkasan Data yang Akan Diekspor
+          </div>
+
+          <div class="report-preview-grid">
+            <div class="preview-metric-card">
+              <div class="metric-label">Periode Terpilih</div>
+              <div class="metric-value text-blue-400" id="preview-rep-period">-</div>
+              <small class="metric-sub" id="preview-rep-count">0 Titik Data</small>
+            </div>
+
+            <div class="preview-metric-card">
+              <div class="metric-label">Rata-rata pH Air</div>
+              <div class="metric-value text-emerald-400" id="preview-rep-ph">-</div>
+              <small class="metric-sub" id="preview-rep-ph-sub">Rentang Normal Aktif</small>
+            </div>
+
+            <div class="preview-metric-card">
+              <div class="metric-label">Rata-rata TDS Air</div>
+              <div class="metric-value text-cyan-400" id="preview-rep-tds">-</div>
+              <small class="metric-sub" id="preview-rep-tds-sub">ppm</small>
+            </div>
+
+            <div class="preview-metric-card">
+              <div class="metric-label">Rata-rata Jarak Air</div>
+              <div class="metric-value text-teal-400" id="preview-rep-dist">-</div>
+              <small class="metric-sub" id="preview-rep-dist-sub">cm</small>
+            </div>
+
+            <div class="preview-metric-card">
+              <div class="metric-label">Rata-rata Panel Surya</div>
+              <div class="metric-value text-amber-400" id="preview-rep-solar">-</div>
+              <small class="metric-sub" id="preview-rep-solar-sub">Watt</small>
+            </div>
+
+            <div class="preview-metric-card">
+              <div class="metric-label">Kondisi Status</div>
+              <div class="metric-value text-emerald-400" id="preview-rep-status">100% Normal</div>
+              <small class="metric-sub" id="preview-rep-anomali">0 Warning / 0 Danger</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. TOMBOL UNDUH LAPORAN (EXCEL & WORD) -->
+        <div class="report-section-box">
+          <div class="report-section-title">
+            <i class="fa-solid fa-download text-amber-400"></i> 3. Pilih Format Unduhan
+          </div>
+
+          <div class="report-download-cards">
+            
+            <!-- Excel Card Button -->
+            <div class="download-format-card excel" id="card-download-excel">
+              <div class="format-header">
+                <div class="format-icon excel-icon"><i class="fa-solid fa-file-excel"></i></div>
+                <div class="format-info">
+                  <h4>Microsoft Excel (.xlsx)</h4>
+                  <p>Spreadsheet rapi lengkap dengan Sheet Ringkasan Statistik, Sheet Konfigurasi Batas, dan Sheet Data Log Terperinci. Kolom berjarak pas dan angka otomatis berformat numerik.</p>
+                </div>
+              </div>
+              <button type="button" class="btn-download-action btn-excel" id="btn-export-excel">
+                <i class="fa-solid fa-file-excel"></i> Unduh File Excel (.xlsx)
+              </button>
+            </div>
+
+            <!-- Word Card Button -->
+            <div class="download-format-card word" id="card-download-word">
+              <div class="format-header">
+                <div class="format-icon word-icon"><i class="fa-solid fa-file-word"></i></div>
+                <div class="format-info">
+                  <h4>Microsoft Word (.docx)</h4>
+                  <p>Dokumen resmi standar OpenXML (.docx) dengan kop laporan elegan, kartu KPI, tabel rapi berbingkai halus, badge status sensor berwarna, serta lembar tanda tangan pengesahan.</p>
+                </div>
+              </div>
+              <button type="button" class="btn-download-action btn-word" id="btn-export-word">
+                <i class="fa-solid fa-file-word"></i> Unduh File Word (.docx)
+              </button>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Modal Footer Info -->
+      <div class="modal-footer-info">
+        <i class="fa-solid fa-circle-check text-emerald-400"></i>
+        <span>Dokumen diproses secara instan di browser Anda dengan susunan sel dan tabel rapi tanpa format berantakan.</span>
+      </div>
+
+    </div>
+  </div>
+
+  <footer class="main-footer">
+    Gazebo IoT Monitor © 2026 — Sistem Monitoring Sensor Real-Time &nbsp;|&nbsp; Data via localStorage
+  </footer>
+
+  <script src="gazebo_monitor.js"></script>
+</body>
+</html>
